@@ -1,0 +1,957 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Central Operacional E-Commerce | Scanner & Provas Shopee</title>
+    
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        ios: {
+                            bg: '#000000',
+                            card: '#1C1C1E',
+                            subcard: '#2C2C2E',
+                            accent: '#0A84FF',
+                            shopee: '#EE4D2D',
+                            success: '#30D158',
+                            warning: '#FFD60A',
+                            danger: '#FF453A'
+                        }
+                    },
+                    fontFamily: {
+                        sans: ['-apple-system', 'BlinkMacSystemFont', 'SF Pro Text', 'Segoe UI', 'Roboto', 'Helvetica', 'Arial', 'sans-serif']
+                    }
+                }
+            }
+        }
+    </script>
+    
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    
+    <!-- html5-qrcode Library CDN -->
+    <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+
+    <style>
+        #reader {
+            width: 100% !important;
+            border: none !important;
+            border-radius: 1.5rem !important;
+            overflow: hidden !important;
+            background: #000000 !important;
+            position: relative;
+        }
+        #reader video {
+            width: 100% !important;
+            height: 100% !important;
+            object-fit: cover !important;
+            border-radius: 1.5rem !important;
+        }
+        #reader img[alt="Info icon"], #reader img[alt="Camera icon"] {
+            display: none !important;
+        }
+        
+        .laser-container {
+            position: absolute;
+            inset: 0;
+            pointer-events: none;
+            z-index: 10;
+        }
+        .laser-line {
+            position: absolute;
+            left: 5%;
+            width: 90%;
+            height: 3px;
+            background: linear-gradient(90deg, transparent, #EE4D2D, #30D158, #EE4D2D, transparent);
+            box-shadow: 0 0 12px #EE4D2D, 0 0 20px #30D158;
+            border-radius: 9999px;
+            animation: scanLaser 2s infinite ease-in-out;
+        }
+        @keyframes scanLaser {
+            0% { top: 15%; opacity: 0.4; }
+            50% { top: 85%; opacity: 1; }
+            100% { top: 15%; opacity: 0.4; }
+        }
+
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        
+        /* Animação de gravação pulsante */
+        .recording-pulse {
+            animation: recordGlow 1s infinite alternate;
+        }
+        @keyframes recordGlow {
+            from { box-shadow: 0 0 0 0 rgba(255, 69, 58, 0.6); }
+            to { box-shadow: 0 0 0 12px rgba(255, 69, 58, 0); }
+        }
+    </style>
+</head>
+<body class="bg-black text-slate-100 font-sans min-h-screen flex flex-col antialiased pb-24 lg:pb-6">
+
+    <!-- HEADER GLOBAL FIXO DA APLICAÇÃO -->
+    <header class="sticky top-0 z-50 backdrop-blur-xl bg-black/80 border-b border-white/10 px-4 py-3">
+        <div class="max-w-6xl mx-auto flex items-center justify-between">
+            <div class="flex items-center space-x-3">
+                <div class="w-10 h-10 rounded-2xl bg-gradient-to-tr from-orange-600 via-rose-600 to-amber-500 flex items-center justify-center shadow-lg shadow-orange-500/20">
+                    <i data-lucide="package-check" class="w-5 h-5 text-white"></i>
+                </div>
+                <div>
+                    <h1 class="text-base font-bold tracking-tight text-white flex items-center gap-2">
+                        Shopee Hub Pro <span class="bg-orange-500/20 text-orange-400 text-[10px] px-2 py-0.5 rounded-full font-mono font-semibold border border-orange-500/30">OPERACIONAL</span>
+                    </h1>
+                    <p class="text-xs text-slate-400 font-medium">Scanner USB + Capturador de Provas de Disputa</p>
+                </div>
+            </div>
+
+            <!-- STATUS INDICATOR -->
+            <div class="flex items-center gap-2">
+                <span id="connectionBadge" class="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                    <span class="w-2 h-2 rounded-full bg-emerald-400 mr-2 animate-ping"></span>
+                    Servidor Ativo
+                </span>
+            </div>
+        </div>
+    </header>
+
+    <!-- CONTEÚDO PRINCIPAL -->
+    <main class="flex-1 max-w-6xl w-full mx-auto p-4 md:p-6 space-y-6">
+        
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+            <!-- PAINEL OPERACIONAL MOBILE / FERRAMENTAS -->
+            <section class="lg:col-span-7 flex flex-col space-y-4">
+                
+                <!-- ABA 1: SCANNER DE CÓDIGO DE BARRAS -->
+                <div id="tab-scanner" class="bg-ios-card border border-white/10 rounded-3xl p-5 shadow-2xl backdrop-blur-md">
+                    <div class="flex items-center justify-between mb-4">
+                        <div class="flex items-center space-x-2">
+                            <i data-lucide="scan-barcode" class="w-5 h-5 text-orange-400"></i>
+                            <h2 class="text-lg font-bold text-white">Leitor de Código de Barras</h2>
+                        </div>
+                        <div class="flex items-center space-x-2">
+                            <button onclick="toggleAudio()" title="Som de Leitura" class="p-2 rounded-xl bg-ios-subcard text-slate-300 hover:text-white border border-white/5">
+                                <i data-lucide="volume-2" id="audioIcon" class="w-4 h-4 text-emerald-400"></i>
+                            </button>
+                            <button onclick="toggleVibrate()" title="Vibração" class="p-2 rounded-xl bg-ios-subcard text-slate-300 hover:text-white border border-white/5">
+                                <i data-lucide="smartphone" id="vibrateIcon" class="w-4 h-4 text-emerald-400"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- VIEWPORT DA CÂMERA -->
+                    <div class="relative w-full aspect-[4/3] rounded-2xl overflow-hidden bg-black border border-white/10 flex flex-col items-center justify-center">
+                        <div id="reader"></div>
+                        <div id="laserOverlay" class="laser-container hidden">
+                            <div class="laser-line"></div>
+                            <div class="absolute inset-0 border-2 border-dashed border-orange-500/40 rounded-2xl m-6 pointer-events-none"></div>
+                        </div>
+                        <div id="cameraPlaceholder" class="absolute inset-0 flex flex-col items-center justify-center p-6 text-center bg-black/80 backdrop-blur-sm z-20">
+                            <div class="w-16 h-16 rounded-full bg-orange-500/10 border border-orange-500/30 flex items-center justify-center mb-4 text-orange-400">
+                                <i data-lucide="aperture" class="w-8 h-8 animate-spin-slow"></i>
+                            </div>
+                            <p class="text-sm font-semibold text-white mb-2">Iniciar Leitor de Câmera</p>
+                            <button onclick="startScanner()" class="px-6 py-3 bg-gradient-to-r from-orange-600 to-amber-500 hover:from-orange-500 hover:to-amber-400 text-white rounded-2xl font-semibold text-sm shadow-lg shadow-orange-500/25 transition active:scale-95 flex items-center gap-2">
+                                <i data-lucide="play" class="w-4 h-4 fill-current"></i>
+                                Ativar Câmera Remota
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- SELETOR DE CÂMERA E CONTROLE -->
+                    <div class="mt-4 flex flex-col sm:flex-row items-center gap-3">
+                        <div class="w-full sm:flex-1">
+                            <select id="cameraSelect" onchange="changeCamera(this.value)" class="w-full bg-ios-subcard text-xs text-slate-200 border border-white/10 rounded-xl px-3 py-2.5 outline-none focus:border-orange-500 transition">
+                                <option value="">Carregando câmeras...</option>
+                            </select>
+                        </div>
+                        <button onclick="toggleCameraState()" class="w-full sm:w-auto px-4 py-2.5 bg-ios-subcard hover:bg-white/10 text-slate-200 rounded-xl text-xs font-semibold border border-white/10 transition flex items-center justify-center gap-2">
+                            <i data-lucide="power" class="w-3.5 h-3.5 text-red-400"></i>
+                            <span id="cameraStateText">Pausar</span>
+                        </button>
+                    </div>
+
+                    <!-- TRAVA ANTI-DUPLICAÇÃO (1.5S) -->
+                    <div class="mt-4 space-y-1.5">
+                        <div class="flex items-center justify-between text-xs font-medium">
+                            <span class="text-slate-400 flex items-center gap-1.5">
+                                <i data-lucide="shield-check" class="w-3.5 h-3.5 text-orange-400"></i>
+                                Trava Anti-Duplicação (1.5s)
+                            </span>
+                            <span id="cooldownLabel" class="text-slate-400">Pronto para leitura</span>
+                        </div>
+                        <div class="w-full bg-ios-subcard h-2 rounded-full overflow-hidden border border-white/5">
+                            <div id="cooldownBar" class="h-full bg-gradient-to-r from-orange-500 to-amber-500 w-0 transition-all duration-75"></div>
+                        </div>
+                    </div>
+
+                    <!-- CARD DE ÚLTIMO SCAN -->
+                    <div id="lastScanCard" class="mt-4 p-4 rounded-2xl bg-ios-subcard border border-white/5 flex items-center justify-between">
+                        <div class="flex items-center space-x-3 overflow-hidden">
+                            <div id="lastScanBadge" class="w-10 h-10 rounded-xl bg-slate-800 flex items-center justify-center text-slate-400 flex-shrink-0">
+                                <i data-lucide="barcode" class="w-5 h-5"></i>
+                            </div>
+                            <div class="overflow-hidden">
+                                <span class="text-[10px] uppercase font-bold tracking-wider text-slate-400 block">Último Código Enviado</span>
+                                <span id="lastScanCode" class="text-sm font-mono font-bold text-white truncate block">Aguardando leitura...</span>
+                            </div>
+                        </div>
+                        <span id="lastScanStatus" class="text-xs px-2.5 py-1 rounded-full bg-slate-800 text-slate-400 font-medium">Pronto</span>
+                    </div>
+                </div>
+
+                <!-- ABA 2: FOTO DE PROVA SHOPEE (JPEG COMPRIMIDO < 10MB) -->
+                <div id="tab-foto" class="hidden bg-ios-card border border-white/10 rounded-3xl p-5 shadow-2xl backdrop-blur-md space-y-4">
+                    <div class="flex items-center justify-between">
+                        <div class="flex items-center space-x-2">
+                            <i data-lucide="camera" class="w-5 h-5 text-blue-400"></i>
+                            <h2 class="text-lg font-bold text-white">Foto de Prova Shopee</h2>
+                        </div>
+                        <span class="text-xs font-semibold px-2.5 py-1 rounded-full bg-blue-500/10 text-blue-400 border border-blue-500/20">Max 10 MB</span>
+                    </div>
+
+                    <!-- PREVIEW DA CÂMERA DE FOTO -->
+                    <div class="relative w-full aspect-[4/3] rounded-2xl overflow-hidden bg-black border border-white/10 flex items-center justify-center">
+                        <video id="photoCameraPreview" autoplay playsinline class="w-full h-full object-cover"></video>
+                        <canvas id="photoCanvas" class="hidden"></canvas>
+                        
+                        <div id="photoPreviewOverlay" class="absolute inset-0 border-2 border-dashed border-blue-400/30 rounded-2xl m-4 pointer-events-none flex items-end justify-center p-2">
+                            <span class="text-[11px] bg-black/60 backdrop-blur-md text-slate-300 px-3 py-1 rounded-full border border-white/10">Enquadre a etiqueta e o produto</span>
+                        </div>
+                    </div>
+
+                    <!-- BOTÃO CAPTURAR FOTO -->
+                    <button onclick="capturePhotoProof()" class="w-full py-4 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-bold rounded-2xl text-sm shadow-xl shadow-blue-600/25 transition active:scale-98 flex items-center justify-center gap-2">
+                        <i data-lucide="aperture" class="w-5 h-5"></i>
+                        Tirar Foto de Prova (Compactar & Enviar)
+                    </button>
+
+                    <!-- CARD DE CONFIRMAÇÃO DE UPLOAD FOTO -->
+                    <div id="photoStatusCard" class="hidden p-4 rounded-2xl bg-ios-subcard border border-white/5 space-y-2">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-bold text-blue-400 flex items-center gap-1.5">
+                                <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+                                Foto Salva no PC
+                            </span>
+                            <span id="photoSizeLabel" class="text-xs font-mono text-slate-400">0.0 MB</span>
+                        </div>
+                        <p class="text-xs font-mono text-slate-300 truncate" id="photoPathLabel">Caminho copiado para o Clipboard!</p>
+                        <div class="p-2 bg-emerald-500/10 border border-emerald-500/20 rounded-xl text-[11px] text-emerald-400 flex items-center gap-2">
+                            <i data-lucide="clipboard-check" class="w-4 h-4 flex-shrink-0"></i>
+                            <span>Caminho copiado! Pressione <strong class="underline">Ctrl+V</strong> no formulário da Shopee no PC.</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ABA 3: VÍDEO DE DISPUTA SHOPEE (MEDIARECORDER 60S EXATOS) -->
+                <div id="tab-video" class="hidden bg-ios-card border border-white/10 rounded-3xl p-5 shadow-2xl backdrop-blur-md space-y-4">
+                    <div class="flex items-center justify-between">
+                        <div class="flex items-center space-x-2">
+                            <i data-lucide="video" class="w-5 h-5 text-red-400"></i>
+                            <h2 class="text-lg font-bold text-white">Vídeo de Disputa Shopee</h2>
+                        </div>
+                        <span class="text-xs font-semibold px-2.5 py-1 rounded-full bg-red-500/10 text-red-400 border border-red-500/20">Limite Exato: 60s (&lt; 30MB)</span>
+                    </div>
+
+                    <!-- PREVIEW DA CÂMERA DE VÍDEO & CRONÔMETRO -->
+                    <div class="relative w-full aspect-[4/3] rounded-2xl overflow-hidden bg-black border border-white/10 flex items-center justify-center">
+                        <video id="videoRecordPreview" autoplay playsinline muted class="w-full h-full object-cover"></video>
+                        
+                        <!-- TIMER DESTACADO E GRAVAÇÃO PULSANTE -->
+                        <div id="recordingTimerBadge" class="hidden absolute top-4 right-4 bg-red-600/90 text-white font-mono font-bold text-base px-4 py-1.5 rounded-full backdrop-blur-md flex items-center gap-2 shadow-lg recording-pulse border border-red-400/50">
+                            <span class="w-3 h-3 rounded-full bg-white animate-ping"></span>
+                            <span id="recordingTimer">60s</span>
+                        </div>
+                    </div>
+
+                    <!-- BOTÕES DE GRAVAÇÃO -->
+                    <div class="grid grid-cols-2 gap-3">
+                        <button id="startVideoBtn" onclick="startVideoRecording()" class="py-4 bg-gradient-to-r from-red-600 to-rose-600 hover:from-red-500 hover:to-rose-500 text-white font-bold rounded-2xl text-sm shadow-xl shadow-red-600/25 transition active:scale-98 flex items-center justify-center gap-2">
+                            <i data-lucide="video" class="w-5 h-5"></i>
+                            Iniciar (60s Max)
+                        </button>
+                        <button id="stopVideoBtn" onclick="stopVideoRecording()" disabled class="py-4 bg-ios-subcard text-slate-500 font-bold rounded-2xl text-sm border border-white/5 cursor-not-allowed transition flex items-center justify-center gap-2">
+                            <i data-lucide="square" class="w-5 h-5"></i>
+                            Parar & Enviar
+                        </button>
+                    </div>
+
+                    <!-- BARRA DE PROGRESSO DE UPLOAD DO VÍDEO -->
+                    <div id="videoUploadProgressContainer" class="hidden space-y-2">
+                        <div class="flex items-center justify-between text-xs font-semibold">
+                            <span class="text-slate-300">Enviando vídeo para o PC...</span>
+                            <span id="uploadPercentText" class="text-red-400 font-mono">0%</span>
+                        </div>
+                        <div class="w-full bg-ios-subcard h-3 rounded-full overflow-hidden border border-white/5">
+                            <div id="uploadProgressBar" class="h-full bg-gradient-to-r from-red-500 to-amber-500 w-0 transition-all duration-150"></div>
+                        </div>
+                    </div>
+
+                    <!-- CARD STATUS VÍDEO -->
+                    <div id="videoStatusCard" class="hidden p-4 rounded-2xl bg-ios-subcard border border-white/5 space-y-2">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-bold text-emerald-400 flex items-center gap-1.5">
+                                <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+                                Vídeo Enviado com Sucesso!
+                            </span>
+                            <span id="videoSizeLabel" class="text-xs font-mono text-slate-400">0.0 MB</span>
+                        </div>
+                        <p class="text-xs font-mono text-slate-300 truncate" id="videoPathLabel">Caminho copiado para o Clipboard!</p>
+                        <div class="p-2 bg-emerald-500/10 border border-emerald-500/20 rounded-xl text-[11px] text-emerald-400 flex items-center gap-2">
+                            <i data-lucide="clipboard-check" class="w-4 h-4 flex-shrink-0"></i>
+                            <span>Caminho copiado! Pressione <strong class="underline">Ctrl+V</strong> para anexar na Shopee.</span>
+                        </div>
+                    </div>
+                </div>
+
+            </section>
+
+            <!-- PAINEL DESKTOP: QR CODE, PASTA DE EVIDÊNCIAS & HISTÓRICO -->
+            <section class="lg:col-span-5 flex flex-col space-y-6">
+                
+                <!-- PAINEL DE CONEXÃO HTTPS NGROK -->
+                <div class="bg-ios-card border border-white/10 rounded-3xl p-5 shadow-2xl backdrop-blur-md">
+                    <div class="flex items-center justify-between mb-4">
+                        <div class="flex items-center space-x-2">
+                            <i data-lucide="shield-check" class="w-5 h-5 text-emerald-400"></i>
+                            <h2 class="text-base font-bold text-white">Conexão Celular (HTTPS / Ngrok)</h2>
+                        </div>
+                        <span class="text-xs px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 font-mono font-medium">HTTPS</span>
+                    </div>
+
+                    <div class="flex flex-col sm:flex-row items-center gap-4 p-4 rounded-2xl bg-ios-subcard border border-white/5">
+                        <div class="p-2 bg-white rounded-2xl shadow-lg flex-shrink-0">
+                            <img src="{{ qr_code_b64 }}" alt="QR Code de Conexão" class="w-32 h-32 rounded-xl object-contain">
+                        </div>
+                        
+                        <div class="space-y-2 text-center sm:text-left flex-1">
+                            <p class="text-xs text-slate-400">Escaneie com a câmera do smartphone para conectar:</p>
+                            <div class="bg-black/60 px-3 py-2 rounded-xl border border-emerald-500/30 flex items-center justify-between gap-2">
+                                <span class="text-xs font-mono font-bold text-emerald-400 truncate">{{ mobile_url }}</span>
+                                <button onclick="copyMobileUrl('{{ mobile_url }}')" class="p-1 rounded bg-emerald-500/10 text-emerald-400 hover:text-white transition" title="Copiar URL">
+                                    <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                                </button>
+                            </div>
+                            <p class="text-[11px] text-slate-500">Permissão de Câmera e Microfone Liberadas via HTTPS</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- TESTADOR DE FOCO DO PC -->
+                <div class="bg-ios-card border border-white/10 rounded-3xl p-5 shadow-2xl backdrop-blur-md">
+                    <div class="flex items-center justify-between mb-2">
+                        <div class="flex items-center space-x-2">
+                            <i data-lucide="keyboard" class="w-5 h-5 text-orange-400"></i>
+                            <h2 class="text-sm font-bold text-white">Testador de Cursor PyAutoGUI</h2>
+                        </div>
+                    </div>
+                    <input type="text" id="testInput" placeholder="Clique aqui para manter o foco e receber digitação..." class="w-full bg-black border border-orange-500/30 focus:border-orange-500 text-slate-100 rounded-xl px-4 py-3 text-sm font-mono outline-none transition focus:ring-2 focus:ring-orange-500/20 placeholder:text-slate-600">
+                </div>
+
+                <!-- HISTÓRICO DE MÍDIAS & SCANS EM TEMPO REAL -->
+                <div class="bg-ios-card border border-white/10 rounded-3xl p-5 shadow-2xl backdrop-blur-md flex-1 flex flex-col min-h-[300px]">
+                    <div class="flex items-center justify-between mb-4">
+                        <div class="flex items-center space-x-2">
+                            <i data-lucide="folder-git-2" class="w-5 h-5 text-blue-400"></i>
+                            <h2 class="text-sm font-bold text-white">Evidências & Scans Registrados</h2>
+                        </div>
+                        <button onclick="clearServerHistory()" class="text-xs text-slate-400 hover:text-red-400 transition flex items-center gap-1">
+                            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                            Limpar
+                        </button>
+                    </div>
+
+                    <div class="flex-1 overflow-y-auto max-h-64 pr-1 space-y-2.5 no-scrollbar" id="historyList">
+                        <div class="text-center py-8 text-xs text-slate-500">
+                            Nenhum registro de escaneamento ou mídia enviada nesta sessão.
+                        </div>
+                    </div>
+                </div>
+
+            </section>
+        </div>
+    </main>
+
+    <!-- NAVEGAÇÃO INFERIOR FIXA DE 3 GUIAS (iOS / SAMSUNG ONE UI STYLE) -->
+    <nav class="fixed bottom-0 left-0 right-0 z-50 bg-black/90 backdrop-blur-2xl border-t border-white/10 px-4 py-2 md:hidden">
+        <div class="max-w-md mx-auto grid grid-cols-3 gap-1">
+            <button onclick="switchTab('scanner')" id="nav-scanner" class="flex flex-col items-center justify-center py-2 px-1 rounded-2xl text-orange-400 bg-white/10 transition">
+                <i data-lucide="scan-barcode" class="w-5 h-5 mb-1"></i>
+                <span class="text-[11px] font-bold">Scanner</span>
+            </button>
+            <button onclick="switchTab('foto')" id="nav-foto" class="flex flex-col items-center justify-center py-2 px-1 rounded-2xl text-slate-400 hover:text-white transition">
+                <i data-lucide="camera" class="w-5 h-5 mb-1"></i>
+                <span class="text-[11px] font-bold">Foto Prova</span>
+            </button>
+            <button onclick="switchTab('video')" id="nav-video" class="flex flex-col items-center justify-center py-2 px-1 rounded-2xl text-slate-400 hover:text-white transition">
+                <i data-lucide="video" class="w-5 h-5 mb-1"></i>
+                <span class="text-[11px] font-bold">Vídeo 60s</span>
+            </button>
+        </div>
+    </nav>
+
+    <!-- LÓGICA COMPLETA EM JAVASCRIPT -->
+    <script>
+        lucide.createIcons();
+
+        // ESTADOS DA APLICAÇÃO
+        let currentTab = 'scanner';
+        let html5QrCode = null;
+        let isScannerRunning = false;
+        let isLocked = false;
+        let soundEnabled = true;
+        let vibrateEnabled = true;
+        let currentCameraId = null;
+        const LOCK_DURATION = 1500;
+
+        // ESTADOS DE GRAVAÇÃO DE VÍDEO
+        let mediaRecorder = null;
+        let recordedChunks = [];
+        let videoStream = null;
+        let photoStream = null;
+        let recordingTimerInterval = null;
+        let secondsRemaining = 60;
+
+        // 1. TROCA DE ABAS / MODOS OPERACIONAIS
+        function switchTab(tab) {
+            currentTab = tab;
+
+            ['scanner', 'foto', 'video'].forEach(t => {
+                document.getElementById(`tab-${t}`).classList.add('hidden');
+                const navBtn = document.getElementById(`nav-${t}`);
+                if (t === tab) {
+                    navBtn.className = 'flex flex-col items-center justify-center py-2 px-1 rounded-2xl text-orange-400 bg-white/10 transition';
+                } else {
+                    navBtn.className = 'flex flex-col items-center justify-center py-2 px-1 rounded-2xl text-slate-400 hover:text-white transition';
+                }
+            });
+
+            document.getElementById(`tab-${tab}`).classList.remove('hidden');
+
+            if (tab === 'foto') {
+                initPhotoCamera();
+            } else if (tab === 'video') {
+                initVideoCamera();
+            }
+        }
+
+        // 2. FEEDBACKS DE ÁUDIO E VIBRAÇÃO
+        function playBeep() {
+            if (!soundEnabled) return;
+            try {
+                const AudioContext = window.AudioContext || window.webkitAudioContext;
+                if (!AudioContext) return;
+                const ctx = new AudioContext();
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(880, ctx.currentTime);
+
+                gain.gain.setValueAtTime(0.2, ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.15);
+
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+
+                osc.start();
+                osc.stop(ctx.currentTime + 0.15);
+            } catch (e) {}
+        }
+
+        function triggerHaptic() {
+            if (!vibrateEnabled) return;
+            if (navigator.vibrate) navigator.vibrate(100);
+        }
+
+        function toggleAudio() {
+            soundEnabled = !soundEnabled;
+            document.getElementById('audioIcon').className = soundEnabled ? 'w-4 h-4 text-emerald-400' : 'w-4 h-4 text-slate-500';
+        }
+
+        function toggleVibrate() {
+            vibrateEnabled = !vibrateEnabled;
+            document.getElementById('vibrateIcon').className = vibrateEnabled ? 'w-4 h-4 text-emerald-400' : 'w-4 h-4 text-slate-500';
+        }
+
+        // 3. MODO 1: SCANNER DE CÓDIGO DE BARRAS
+        async function sendCodeToPC(code) {
+            const lastScanCode = document.getElementById('lastScanCode');
+            const lastScanStatus = document.getElementById('lastScanStatus');
+            const lastScanBadge = document.getElementById('lastScanBadge');
+
+            lastScanCode.innerText = code;
+            lastScanStatus.innerText = 'Enviando...';
+            lastScanStatus.className = 'text-xs px-2.5 py-1 rounded-full bg-blue-500/20 text-blue-400 font-medium animate-pulse';
+
+            try {
+                const response = await fetch('/api/scan', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ code: code })
+                });
+
+                const data = await response.json();
+
+                if (response.ok && data.status === 'success') {
+                    lastScanStatus.innerText = 'Digitado no PC';
+                    lastScanStatus.className = 'text-xs px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-400 font-semibold border border-emerald-500/30';
+                    lastScanBadge.className = 'w-10 h-10 rounded-xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center flex-shrink-0 border border-emerald-500/30';
+                    fetchHistory();
+                } else {
+                    lastScanStatus.innerText = 'Erro no envio';
+                    lastScanStatus.className = 'text-xs px-2.5 py-1 rounded-full bg-red-500/20 text-red-400 font-medium';
+                }
+            } catch (err) {
+                lastScanStatus.innerText = 'Erro de conexão';
+                lastScanStatus.className = 'text-xs px-2.5 py-1 rounded-full bg-red-500/20 text-red-400 font-medium';
+            }
+        }
+
+        function handleScanSuccess(decodedText) {
+            if (isLocked) return;
+            isLocked = true;
+            playBeep();
+            triggerHaptic();
+            sendCodeToPC(decodedText);
+
+            const cooldownBar = document.getElementById('cooldownBar');
+            const cooldownLabel = document.getElementById('cooldownLabel');
+
+            cooldownLabel.innerText = 'Bloqueado (1.5s)';
+            cooldownLabel.className = 'text-amber-400 font-semibold';
+            cooldownBar.style.transition = 'none';
+            cooldownBar.style.width = '100%';
+
+            setTimeout(() => {
+                cooldownBar.style.transition = `width ${LOCK_DURATION}ms linear`;
+                cooldownBar.style.width = '0%';
+            }, 50);
+
+            setTimeout(() => {
+                isLocked = false;
+                cooldownLabel.innerText = 'Pronto para leitura';
+                cooldownLabel.className = 'text-slate-400';
+            }, LOCK_DURATION);
+        }
+
+        async function startScanner() {
+            document.getElementById('cameraPlaceholder').classList.add('hidden');
+            document.getElementById('laserOverlay').classList.remove('hidden');
+
+            try {
+                const devices = await Html5Qrcode.getCameras();
+                const select = document.getElementById('cameraSelect');
+                select.innerHTML = '';
+
+                if (devices && devices.length > 0) {
+                    devices.forEach((cam, idx) => {
+                        const opt = document.createElement('option');
+                        opt.value = cam.id;
+                        opt.innerText = cam.label || `Câmera ${idx + 1}`;
+                        select.appendChild(opt);
+                    });
+
+                    let selectedCam = devices[devices.length - 1].id;
+                    const backCam = devices.find(d => d.label.toLowerCase().includes('back') || d.label.toLowerCase().includes('traseira') || d.label.toLowerCase().includes('environment'));
+                    if (backCam) selectedCam = backCam.id;
+
+                    select.value = selectedCam;
+                    currentCameraId = selectedCam;
+                    startCameraStream(selectedCam);
+                }
+            } catch (err) {
+                alert('Erro ao acessar a câmera do dispositivo.');
+            }
+        }
+
+        async function startCameraStream(cameraId) {
+            if (html5QrCode && isScannerRunning) await html5QrCode.stop();
+            
+            // Instancia o leitor com aceleração nativa de hardware
+            html5QrCode = new Html5Qrcode("reader", {
+                verbose: false,
+                experimentalFeatures: {
+                    useBarCodeDetectorIfSupported: true // Ativa detector de códigos nativo do sistema operacional
+                }
+            });
+
+            // Configuração Irrestrita (Omite filtros para aceitar TODOS os formatos 1D, 2D, GS1-128, UCC/EAN-128, Micro QR, etc.)
+            const config = {
+                fps: 25, // 25 Quadros por segundo para leitura imediata
+                qrbox: (viewfinderWidth, viewfinderHeight) => {
+                    // Caixa de mira ultra-ampla (92% da largura) ideal para códigos GS1/UCC-128 e boletos longos
+                    const width = Math.floor(viewfinderWidth * 0.92);
+                    const height = Math.floor(viewfinderHeight * 0.55);
+                    return { width: width, height: height };
+                },
+                aspectRatio: 1.333333,
+                videoConstraints: {
+                    facingMode: 'environment',
+                    width: { min: 640, ideal: 1920, max: 3840 },
+                    height: { min: 480, ideal: 1080, max: 2160 },
+                    focusMode: 'continuous'
+                }
+            };
+
+            try {
+                await html5QrCode.start(cameraId, config, handleScanSuccess, () => {});
+                isScannerRunning = true;
+                document.getElementById('cameraStateText').innerText = 'Pausar';
+            } catch (err) {
+                console.error('Erro ao iniciar scanner universal irrestrito:', err);
+                try {
+                    // Fallback de contingência básico sem restrição de vídeo
+                    await html5QrCode.start(cameraId, { fps: 20 }, handleScanSuccess, () => {});
+                    isScannerRunning = true;
+                    document.getElementById('cameraStateText').innerText = 'Pausar';
+                } catch (e) {
+                    alert('Erro ao iniciar o leitor de câmera.');
+                }
+            }
+        }
+
+        async function changeCamera(cameraId) {
+            if (!cameraId) return;
+            currentCameraId = cameraId;
+            if (isScannerRunning) await startCameraStream(cameraId);
+        }
+
+        async function toggleCameraState() {
+            if (isScannerRunning) {
+                await html5QrCode.stop();
+                isScannerRunning = false;
+                document.getElementById('cameraStateText').innerText = 'Recomudar';
+                document.getElementById('laserOverlay').classList.add('hidden');
+            } else {
+                if (currentCameraId) {
+                    await startCameraStream(currentCameraId);
+                    document.getElementById('laserOverlay').classList.remove('hidden');
+                } else {
+                    startScanner();
+                }
+            }
+        }
+
+        // 4. MODO 2: FOTO DE PROVA SHOPEE (ULTRA HIGH-RESOLUTION 4K UHD + COMPRESSÃO INTELIGENTE)
+        async function initPhotoCamera() {
+            try {
+                if (photoStream) return;
+                // Solicita resolução máxima suportada pelo sensor da câmera (4K UHD 3840x2160 ideal)
+                photoStream = await navigator.mediaDevices.getUserMedia({
+                    video: { 
+                        facingMode: 'environment', 
+                        width: { ideal: 3840, max: 4096 }, 
+                        height: { ideal: 2160, max: 2160 } 
+                    },
+                    audio: false
+                });
+                const videoEl = document.getElementById('photoCameraPreview');
+                videoEl.srcObject = photoStream;
+            } catch (err) {
+                console.error('Erro ao acessar câmera em alta resolução:', err);
+                try {
+                    // Fallback para Full HD se a câmera não suportar 4K
+                    photoStream = await navigator.mediaDevices.getUserMedia({
+                        video: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 } },
+                        audio: false
+                    });
+                    document.getElementById('photoCameraPreview').srcObject = photoStream;
+                } catch (e) {
+                    alert('Erro ao inicializar câmera de alta resolução.');
+                }
+            }
+        }
+
+        async function capturePhotoProof() {
+            const videoEl = document.getElementById('photoCameraPreview');
+            let photoBlob = null;
+            let capturedWidth = 0;
+            let capturedHeight = 0;
+
+            // TENTATIVA 1: API NATIVA ImageCapture (Captura a resolução total nativa do sensor da câmera, ex: 12MP / 48MP)
+            try {
+                if (photoStream) {
+                    const track = photoStream.getVideoTracks()[0];
+                    if (window.ImageCapture && track) {
+                        const imageCapture = new ImageCapture(track);
+                        photoBlob = await imageCapture.takePhoto({
+                            fillLightMode: 'off',
+                            imageHeight: 2160,
+                            imageWidth: 3840
+                        });
+                    }
+                }
+            } catch (imageCapErr) {
+                console.warn('ImageCapture API não suportada ou ocupada, usando Canvas 4K:', imageCapErr);
+            }
+
+            // TENTATIVA 2: CANVAS 4K ULTRA HD (Fallback de altíssima fidelidade)
+            if (!photoBlob) {
+                const canvasEl = document.getElementById('photoCanvas');
+                const ctx = canvasEl.getContext('2d');
+
+                capturedWidth = videoEl.videoWidth || 3840;
+                capturedHeight = videoEl.videoHeight || 2160;
+
+                canvasEl.width = capturedWidth;
+                canvasEl.height = capturedHeight;
+
+                // Suavização máxima para texto e códigos minúsculos da etiqueta
+                ctx.imageSmoothingEnabled = true;
+                ctx.imageSmoothingQuality = 'high';
+                ctx.drawImage(videoEl, 0, 0, canvasEl.width, canvasEl.height);
+
+                // Compressão JPEG a 0.95 de qualidade (imagem cristalina de altíssima definição)
+                photoBlob = await new Promise(resolve => canvasEl.toBlob(resolve, 'image/jpeg', 0.95));
+            }
+
+            if (!photoBlob) {
+                alert('Erro ao gerar foto de alta resolução.');
+                return;
+            }
+
+            playBeep();
+            triggerHaptic();
+
+            const formData = new FormData();
+            formData.append('file', photoBlob, 'foto_prova_hd.jpg');
+            formData.append('type', 'FOTO');
+
+            try {
+                const response = await fetch('/api/upload-midia', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                const data = await response.json();
+
+                if (response.ok && data.status === 'success') {
+                    document.getElementById('photoStatusCard').classList.remove('hidden');
+                    document.getElementById('photoSizeLabel').innerText = `${data.size_mb} MB (Ultra HD 4K)`;
+                    document.getElementById('photoPathLabel').innerText = data.filepath;
+                    fetchHistory();
+                } else {
+                    alert('Erro ao enviar foto.');
+                }
+            } catch (err) {
+                alert('Erro de conexão ao enviar foto de alta resolução.');
+            }
+        }
+
+        // 5. MODO 3: VÍDEO DE DISPUTA SHOPEE (MEDIARECORDER 60S EXATOS, BITRATE 3.5Mbps)
+        async function initVideoCamera() {
+            try {
+                if (videoStream) return;
+                videoStream = await navigator.mediaDevices.getUserMedia({
+                    video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 720 } },
+                    audio: true
+                });
+                const videoEl = document.getElementById('videoRecordPreview');
+                videoEl.srcObject = videoStream;
+            } catch (err) {
+                console.error('Erro ao acessar câmera de vídeo:', err);
+            }
+        }
+
+        async function startVideoRecording() {
+            await initVideoCamera();
+            recordedChunks = [];
+
+            const options = {
+                mimeType: MediaRecorder.isTypeSupported('video/mp4') ? 'video/mp4' : 'video/webm;codecs=vp8,opus',
+                videoBitsPerSecond: 3000000 // Bitrate de 3Mbps (vídeo 60s fica em torno de 22MB, dentro do limite 30MB Shopee)
+            };
+
+            try {
+                mediaRecorder = new MediaRecorder(videoStream, options);
+            } catch (e) {
+                mediaRecorder = new MediaRecorder(videoStream);
+            }
+
+            mediaRecorder.ondataavailable = (event) => {
+                if (event.data && event.data.size > 0) {
+                    recordedChunks.push(event.data);
+                }
+            };
+
+            mediaRecorder.onstop = uploadVideoProof;
+
+            mediaRecorder.start(1000); // Coleta dados a cada segundo
+
+            document.getElementById('startVideoBtn').disabled = true;
+            document.getElementById('startVideoBtn').classList.add('opacity-50');
+            document.getElementById('stopVideoBtn').disabled = false;
+            document.getElementById('stopVideoBtn').className = 'py-4 bg-gradient-to-r from-emerald-600 to-teal-600 text-white font-bold rounded-2xl text-sm shadow-xl shadow-emerald-600/25 transition active:scale-98 flex items-center justify-center gap-2';
+
+            // TIMER REGRESSIVO 60s
+            secondsRemaining = 60;
+            const timerBadge = document.getElementById('recordingTimerBadge');
+            const timerText = document.getElementById('recordingTimer');
+            timerBadge.classList.remove('hidden');
+            timerText.innerText = `${secondsRemaining}s`;
+
+            recordingTimerInterval = setInterval(() => {
+                secondsRemaining--;
+                timerText.innerText = `${secondsRemaining}s`;
+
+                if (secondsRemaining <= 0) {
+                    stopVideoRecording();
+                }
+            }, 1000);
+
+            triggerHaptic();
+        }
+
+        function stopVideoRecording() {
+            if (recordingTimerInterval) clearInterval(recordingTimerInterval);
+            document.getElementById('recordingTimerBadge').classList.add('hidden');
+
+            if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+                mediaRecorder.stop();
+            }
+
+            document.getElementById('startVideoBtn').disabled = false;
+            document.getElementById('startVideoBtn').classList.remove('opacity-50');
+            document.getElementById('stopVideoBtn').disabled = true;
+            document.getElementById('stopVideoBtn').className = 'py-4 bg-ios-subcard text-slate-500 font-bold rounded-2xl text-sm border border-white/5 cursor-not-allowed transition flex items-center justify-center gap-2';
+        }
+
+        // UPLOAD DO VÍDEO COM BARRA DE PROGRESSO
+        function uploadVideoProof() {
+            const blob = new Blob(recordedChunks, { type: 'video/mp4' });
+            const formData = new FormData();
+            formData.append('file', blob, 'video_disputa.mp4');
+            formData.append('type', 'VIDEO');
+
+            const progressContainer = document.getElementById('videoUploadProgressContainer');
+            const progressBar = document.getElementById('uploadProgressBar');
+            const percentText = document.getElementById('uploadPercentText');
+            
+            progressContainer.classList.remove('hidden');
+            progressBar.style.width = '0%';
+            percentText.innerText = '0%';
+
+            const xhr = new XMLHttpRequest();
+            xhr.open('POST', '/api/upload-midia', true);
+
+            xhr.upload.onprogress = (e) => {
+                if (e.lengthComputable) {
+                    const percent = Math.round((e.loaded / e.total) * 100);
+                    progressBar.style.width = `${percent}%`;
+                    percentText.innerText = `${percent}%`;
+                }
+            };
+
+            xhr.onload = () => {
+                progressContainer.classList.add('hidden');
+                if (xhr.status === 200) {
+                    const data = JSON.parse(xhr.responseText);
+                    document.getElementById('videoStatusCard').classList.remove('hidden');
+                    document.getElementById('videoSizeLabel').innerText = `${data.size_mb} MB`;
+                    document.getElementById('videoPathLabel').innerText = data.filepath;
+                    playBeep();
+                    triggerHaptic();
+                    fetchHistory();
+                } else {
+                    alert('Erro ao enviar vídeo.');
+                }
+            };
+
+            xhr.onerror = () => {
+                progressContainer.classList.add('hidden');
+                alert('Erro de conexão ao enviar vídeo.');
+            };
+
+            xhr.send(formData);
+        }
+
+        // 6. HISTÓRICO EM TEMPO REAL NO PC
+        async function fetchHistory() {
+            try {
+                const res = await fetch('/api/history');
+                const data = await res.json();
+                const list = document.getElementById('historyList');
+
+                let html = '';
+
+                // Mídias Gravadas (Fotos / Vídeos)
+                if (data.media_history && data.media_history.length > 0) {
+                    html += data.media_history.map(item => `
+                        <div class="p-3 rounded-xl bg-ios-subcard border border-blue-500/20 flex items-center justify-between text-xs">
+                            <div class="flex items-center space-x-2.5 overflow-hidden">
+                                <span class="w-8 h-8 rounded-lg ${item.media_type === 'FOTO' ? 'bg-blue-500/20 text-blue-400' : 'bg-red-500/20 text-red-400'} flex items-center justify-center flex-shrink-0 font-bold">
+                                    <i data-lucide="${item.media_type === 'FOTO' ? 'camera' : 'video'}" class="w-4 h-4"></i>
+                                </span>
+                                <div class="overflow-hidden">
+                                    <span class="font-bold text-white block truncate">${escapeHtml(item.filename)}</span>
+                                    <span class="text-[10px] text-slate-400 block truncate font-mono">${item.filepath}</span>
+                                </div>
+                            </div>
+                            <div class="flex items-center space-x-2 flex-shrink-0">
+                                <span class="text-[10px] bg-slate-800 text-slate-300 px-2 py-0.5 rounded font-mono">${item.size_mb} MB</span>
+                                <button onclick="copyToClipboard('${escapeJs(item.filepath)}')" class="p-1.5 rounded bg-blue-500/10 text-blue-400 hover:text-white transition" title="Copiar Caminho Absoluto">
+                                    <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                                </button>
+                            </div>
+                        </div>
+                    `).join('');
+                }
+
+                // Scans de Código de Barras
+                if (data.history && data.history.length > 0) {
+                    html += data.history.map(item => `
+                        <div class="p-3 rounded-xl bg-ios-subcard border border-white/5 flex items-center justify-between text-xs">
+                            <div class="flex items-center space-x-2.5 font-mono">
+                                <span class="w-2 h-2 rounded-full bg-orange-400"></span>
+                                <span class="font-bold text-white">${escapeHtml(item.code)}</span>
+                            </div>
+                            <div class="flex items-center space-x-3 text-[11px] text-slate-400 font-mono">
+                                <span>${item.timestamp}</span>
+                            </div>
+                        </div>
+                    `).join('');
+                }
+
+                if (!html) {
+                    html = '<div class="text-center py-8 text-xs text-slate-500">Nenhum registro nesta sessão.</div>';
+                }
+
+                list.innerHTML = html;
+                lucide.createIcons();
+            } catch (err) {}
+        }
+
+        async function clearServerHistory() {
+            try {
+                await fetch('/api/clear_history', { method: 'POST' });
+                fetchHistory();
+            } catch (err) {}
+        }
+
+        function copyMobileUrl(url) {
+            navigator.clipboard.writeText(url).then(() => alert('URL copiada: ' + url));
+        }
+
+        function copyToClipboard(text) {
+            navigator.clipboard.writeText(text).then(() => alert('Caminho absoluto copiado para o Clipboard:\n' + text));
+        }
+
+        function escapeHtml(text) {
+            return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#039;");
+        }
+
+        function escapeJs(text) {
+            return text.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
+        }
+
+        setInterval(fetchHistory, 2500);
+        fetchHistory();
+    </script>
+</body>
+</html>
